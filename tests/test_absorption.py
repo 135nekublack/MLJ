@@ -2,7 +2,7 @@ import pytest
 import numpy as np
 import MLJ as mlj
 from MLJ.physics.spectral_response import absorption
-from MLJ.physics.constants import BOLTZMANN_CONSTANT_J, UNIT_CHARGE
+from MLJ.physics.constants import BOLTZMANN_CONSTANT_EV
 
 
 def test_absorption_output_shape():
@@ -24,37 +24,39 @@ def test_absorption_output_shape():
 
 
 def test_absorption_piecewise_logic():
-    """Verify that values above the threshold use the square-root law."""
-    n_E, n_T = 100, 1
-    photon_energies = np.linspace(0.5, 5.0, n_E)
+    """Below and at threshold: MLJ part. Above: sqrt law matched at threshold."""
+    photon_energies = np.linspace(0.5, 5.0, 100)
     temperatures = np.array([300.0])
-    rates = np.zeros((1, n_E, n_T))
+    rates = (1e10 * np.exp(-((photon_energies - 1.8) ** 2) / (2 * 0.1**2)))[None, :, None]
 
-    # Define transition for 1.5 eV bandgap
     gs = mlj.State(name="S0", energy=0.0)
     le = mlj.State(name="LE", energy=1.5)
-    lambda_outer = 0.05
-    trans_LE = mlj.Transition(le, gs, lambda_outer=lambda_outer)
-    transitions = [trans_LE]
-
-    # Expected bandgap used in code: (1.5 - 0.0) + 0.05 = 1.55 eV
+    transitions = [mlj.Transition(le, gs, lambda_outer=0.05)]
     optical_bandgap = 1.55
 
-    result = absorption(
-        photon_energies, rates, temperatures, transitions=transitions, device_thickness=1.0
-    )
+    alpha = absorption(
+        photon_energies, rates, temperatures, transitions=transitions, device_thickness=None
+    )[:, 0]
 
-    threshold = optical_bandgap * UNIT_CHARGE + (2.0 * BOLTZMANN_CONSTANT_J * temperatures[0])
-    high_energy_indices = np.where(photon_energies * UNIT_CHARGE > threshold)[0]
+    # Reference: same rates, gap far above the grid → pure MLJ (alpha_low)
+    far = mlj.State(name="FAR", energy=10.0)
+    alpha_low = absorption(
+        photon_energies,
+        rates,
+        temperatures,
+        transitions=[mlj.Transition(far, gs, lambda_outer=0.05)],
+    )[:, 0]
 
-    # Ensure there is a high energy region to test
-    assert len(high_energy_indices) > 0
-    high_energy_idx = high_energy_indices[0]
+    threshold = optical_bandgap + 2 * BOLTZMANN_CONSTANT_EV * temperatures[0]
+    i = np.argmax(photon_energies >= threshold)
 
-    # Above threshold, alpha should be positive (from square-root law)
-    assert result[high_energy_idx, 0] > 0
-    # Values should increase as energy increases in the square-root regime
-    assert result[-1, 0] > result[high_energy_idx, 0]
+    # 1. below threshold: identical to the MLJ part
+    np.testing.assert_allclose(alpha[:i], alpha_low[:i])
+    # 2. continuity: at the threshold point the sqrt branch equals the MLJ value
+    np.testing.assert_allclose(alpha[i], alpha_low[i])
+    # 3. above threshold: alpha / sqrt(E - Eg) is constant
+    ratio = alpha[i:] / np.sqrt(photon_energies[i:] - optical_bandgap)
+    np.testing.assert_allclose(ratio, ratio[0])
 
 
 def test_absorption_mismatched_dimensions():
