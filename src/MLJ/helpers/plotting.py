@@ -25,6 +25,7 @@ def _base_plotter(
     normalise=False,
     label=None,
     cmap=None,
+    x_axis_quantity="energy",  # "energy" or "wavelength"
     **kwargs,
 ):
     """Internal function to handle data processing for plotting."""
@@ -74,6 +75,7 @@ def _base_plotter(
             hue="Temperature (K)",
             palette=cmap or "coolwarm",
             linewidth=2,
+            legend="full",
             ax=ax,
             **kwargs,
         )
