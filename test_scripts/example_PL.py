@@ -1,5 +1,5 @@
 import MLJ as mlj
-from MLJ.helpers.plotting import plot_PL, plot_EL
+from MLJ.helpers.plotting import plot_PL
 from MLJ.physics.config import config
 import matplotlib.pyplot as plt
 import numpy as np
@@ -36,6 +36,6 @@ print(system_1.populations_dark)
 print(system_1.populations_injection)
 
 # plot_PL(system_1)
-plot_EL(system_2, normalise="all")
+# plot_EL(system_2, normalise="all")
 plot_PL(system_2, normalise="all")
 plt.show()
