@@ -2,7 +2,7 @@ import MLJ as mlj
 import numpy as np
 from MLJ.physics.state import gaussian_distribution
 
-mlj.config.temperatures_K = np.linspace(100, 300, 1)
+mlj.config.temperatures_K = np.array([200])
 
 for energy in [1.2, 1.3, 1.4, 1.5, 1.6]:
     # define your all your states like this:
@@ -10,7 +10,7 @@ for energy in [1.2, 1.3, 1.4, 1.5, 1.6]:
     state = mlj.State(
         name="name of your state",  # this is not obligatory (it's only for yourself)
         energy=energy,  # energy of your state (with respect to 0 ground)
-        number_of_vibronic_modes=5,  # number of vibronic modes considered
+        number_of_vibronic_modes=21,  # number of vibronic modes considered
         vib_spacing=0.15,  # spacing between vibronic states
         disorder_sigma=0.002,  # set to 0 for no disorder
         disorder_number_of_states=21,  # set to 1 for no disorder
