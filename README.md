@@ -52,33 +52,20 @@ pip install -e ".[dev]"
 
 ## Quick Start
 
-Simple demonstration of the capabilities of the library. Ready to run examples can be found in the examples folder.
-This simulates the case in which the transition from the ground state to a local exciton state (LE) is considered.
+Ready-to-run examples can be found in the [`examples`](examples/) folder. The example below, available as
+[`examples/example_minimal.py`](examples/example_minimal.py), simulates the transition from the
+ground state to a local exciton state (LE).
 ```python
 import MLJ as mlj
-import numpy as np
-import matplotlib.pyplot as plt
 
-# 1. Global configuration: temperature and photon-energy grids
-n_temps = 10
-mlj.config.temperatures_K = np.linspace(50, 350, n_temps)
-mlj.config.photon_energies = np.linspace(0.8, 2.0, 300)      # eV
+excited_state = mlj.State(name="S1", energy=1.6)
+transition = mlj.Transition(excited_state)
+one_state_system = mlj.StateSystem(transition)
 
-# 2. Define electronic states (energies in eV)
-gs = mlj.State(name="S0", energy=0.0)
-le = mlj.State(name="LE", energy=1.5, disorder_sigma=0.02)
-
-# 3. Define transitions between states
-trans_LE   = mlj.Transition(le, gs, lambda_outer=0.05)
-
-# 4. Assemble a system and plot its optical response
-system = mlj.StateSystem([trans_LE])
-
-mlj.plot_Absorbance(system, normalise=True)
-mlj.plot_PL(system, normalise=True)
-plt.show()
+# plot PL
+mlj.plot_PL(one_state_system)
+mlj.show()
 ```
-
 ---
 
 ## Key Physical Assumptions
