@@ -9,7 +9,7 @@
 # Date: November 2025
 #####################################################################################
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 # import and expose
 from MLJ.physics.state import State
