@@ -35,7 +35,12 @@ def test_absorption_piecewise_logic():
     optical_bandgap = 1.55
 
     alpha = absorption(
-        photon_energies, rates, temperatures, transitions=transitions, device_thickness=None
+        photon_energies,
+        rates,
+        temperatures,
+        transitions=transitions,
+        device_thickness=None,
+        apply_sqrt_law=True,
     )[:, 0]
 
     # Reference: same rates, gap far above the grid → pure MLJ (alpha_low)
