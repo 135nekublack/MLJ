@@ -26,9 +26,7 @@ for i in [1, 2, 3]:
     cut_off_fix = 2.5
 
     for x in test_range:
-        ground_state = State(
-            energy=0.0, disorder_number_of_states=3, disorder_sigma=0.1
-        )
+        ground_state = State(energy=0.0, disorder_number_of_states=3, disorder_sigma=0.1)
 
         match situation:
             case 1:
@@ -56,12 +54,11 @@ for i in [1, 2, 3]:
                     disorder_distribution=distr,
                 )
 
-        transition = Transition(
-            state_low_energy=ground_state, state_high_energy=excited_state
-        )
+        transition = Transition(state_low_energy=ground_state, state_high_energy=excited_state)
         Znorm_abs = partition_function(
-            transition=transition, process=ProcessType.RECOMBINATION,
-            temperatures=config.temperatures_K
+            transition=transition,
+            process=ProcessType.RECOMBINATION,
+            temperatures=config.temperatures_K,
         )
         Znorm.append(Znorm_abs)
 
@@ -71,19 +68,13 @@ for i in [1, 2, 3]:
     match situation:
         case 1:
             plt.xlabel("sigma")
-            plt.title(
-                f"sigma = changes, nr of states = {nr_fix}, cut off = {cut_off_fix}, "
-            )
+            plt.title(f"sigma = changes, nr of states = {nr_fix}, cut off = {cut_off_fix}, ")
             plt.ylim(0, 5)
         case 2:
             plt.xlabel("number of states")
-            plt.title(
-                f"sigma = {sigma_fix}, nr of states = change, cut off = {cut_off_fix}"
-            )
+            plt.title(f"sigma = {sigma_fix}, nr of states = change, cut off = {cut_off_fix}")
         case 3:
             plt.xlabel("cut off")
-            plt.title(
-                f"sigma = {sigma_fix}, nr of states = {nr_fix}, cut off = changes"
-            )
+            plt.title(f"sigma = {sigma_fix}, nr of states = {nr_fix}, cut off = changes")
 
     plt.show()
