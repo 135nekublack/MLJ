@@ -82,45 +82,75 @@ The implementation of the Marcus-Levich-Jortner (MLJ) formalism in this library 
 
 ## Theoretical Background
 
-To model the physics within organic semiconductors, it is essential to determine the rates at which a system transitions between different electronic states.
+To model the physics of organic semiconductors, we need the rates at which a system transitions
+between different electronic states.
 
-### 1. General Transition Rate
-Within perturbation theory, the rate between an initial state $|i\rangle$ and final
-state $|f\rangle$ follows Fermi's Golden Rule:
+### 1. General transition rate
 
-$$k_{i \to f} = \frac{2\pi}{\hbar}\,\bigl|\langle f | \hat{H}' | i \rangle\bigr|^2\,\rho(E_f)$$
+Within perturbation theory, the rate of a transition from an initial state $\vert i \rangle$ to a
+final state $\vert f \rangle$ is given by Fermi's Golden Rule:
 
-- $k_{i \to f}$ — transition probability per unit time
-- $\langle f | \hat{H}' | i \rangle$ — matrix element of the perturbation $\hat{H}'$
-- $\rho(E_f)$ — density of final states
+$$
+k_{i \to f} = \frac{2\pi}{\hbar}\,
+\bigl\lvert \langle f \vert \hat{H}^{\prime} \vert i \rangle \bigr\rvert^{2}\,
+\rho(E_f)
+$$
 
-### 2. Born-Oppenheimer Approximation
-Applying the Born–Oppenheimer approximation factorises the electronic and nuclear
-overlaps. For a distribution of electronic states $g(E)$ with normalisation
-$Z_\mathrm{norm}$:
+- $k_{i \to f}$ — transition rate (probability per unit time)
+- $\langle f \vert \hat{H}^{\prime} \vert i \rangle$ — matrix element of the perturbation $\hat{H}^{\prime}$
+- $\rho(E_f)$ — density of final states at the energy of the transition
 
-$$k_{i \to f} = \frac{2\pi}{\hbar}\,\frac{1}{Z_\mathrm{norm}} \int_{E_\mathrm{lower}}^{E_\mathrm{upper}} \bigl|\langle \psi_{el,f} | \hat{H}' | \psi_{el,i} \rangle\bigr|^2 \, \mathrm{FCWD}(E)\, g(E)\, \mathrm{d}E$$
+### 2. Born–Oppenheimer and Condon approximations
 
-The Franck–Condon Weighted Density of states describes the nuclear part:
+Within the Born–Oppenheimer approximation, each state is a product of an electronic and a
+vibrational wavefunction. If, in addition, the electronic coupling is assumed to be independent of
+the nuclear coordinates (Condon approximation), the rate factorises into an electronic coupling and
+the Franck–Condon weighted density of states (FCWD). Including a distribution of electronic state
+energies $g(E)$ (static disorder):
 
-$$\mathrm{FCWD}(E) = \sum_{m,n} P_m^{(i)} \bigl|\langle \psi_{vib,n}^{(f)} | \psi_{vib,m}^{(i)} \rangle\bigr|^2\, \delta\!\left(E - \Delta E_{mn}\right)$$
+$$
+k_{i \to f} = \frac{2\pi}{\hbar}\,\frac{1}{Z_\mathrm{norm}}
+\int_{E_\mathrm{lower}}^{E_\mathrm{upper}}
+\bigl\lvert \langle \psi_{\mathrm{el},f} \vert \hat{H}^{\prime} \vert \psi_{\mathrm{el},i} \rangle \bigr\rvert^{2}\,
+\mathrm{FCWD}(E)\, g(E)\, \mathrm{d}E
+$$
 
-- $P_m^{(i)}$ — Boltzmann population of initial vibrational state $m$
-- $\langle \psi_{vib,n}^{(f)} | \psi_{vib,m}^{(i)} \rangle$ — vibrational overlap (Franck–Condon factor)
-- $g(E)$ — distribution of electronic states, normalised by $Z_\mathrm{norm}$
+The FCWD describes the nuclear (vibrational) part:
+
+$$
+\mathrm{FCWD}(E) = \sum_{m,n} P_m^{(i)}\,
+\bigl\lvert \langle \psi_{\mathrm{vib},n}^{(f)} \vert \psi_{\mathrm{vib},m}^{(i)} \rangle \bigr\rvert^{2}\,
+\delta\bigl(E - \Delta E_{mn}\bigr)
+$$
+
+- $\langle \psi_{\mathrm{el},f} \vert \hat{H}^{\prime} \vert \psi_{\mathrm{el},i} \rangle$ — electronic coupling
+- $g(E)$ — distribution of electronic state energies, normalised by $Z_\mathrm{norm}$
+- $E_\mathrm{lower}$, $E_\mathrm{upper}$ — integration limits of the disorder distribution
+- $P_m^{(i)}$ — Boltzmann population of the initial vibrational state $m$
+- $\bigl\lvert \langle \psi_{\mathrm{vib},n}^{(f)} \vert \psi_{\mathrm{vib},m}^{(i)} \rangle \bigr\rvert^{2}$ — Franck–Condon factor (squared vibrational overlap)
+- $\Delta E_{mn}$ — energy of the vibronic transition $m \to n$
 
 ### 3. Marcus-Levich-Jortner (MLJ) Expression
 Under the assumption of a single high-frequency quantized mode ($\Omega$) and a classical low-frequency bath ($\lambda_l$), we utilize the following analytical expression for the FCWD:
 
-$$FCWD(E) = \frac{1}{\sqrt{4\pi\lambda_l k_B T}} \sum_{w=0}^{\infty} \sum_{t=0}^{\infty} \frac{e^{-S} S^{w-t} t!}{w!} \left[ L_t^{w-t}(S) \right]^2 \exp\left( -\frac{(E + \lambda_l + (w-t)\hbar\Omega)^2}{4\lambda_l k_B T} \right) \exp\left( -\frac{t\hbar\Omega}{k_B T} \right)$$
+$$
+\begin{aligned}
+\mathrm{FCWD}(E) = \frac{1}{\sqrt{4\pi\lambda_l k_B T}}
+\sum_{w=0}^{\infty} \sum_{t=0}^{\infty}\;
+& \frac{e^{-S}\, S^{\,w-t}\, t!}{w!} \bigl[ L_t^{\,w-t}(S) \bigr]^{2} \\
+& \times \exp\!\left[ -\frac{\bigl(E + \lambda_l + (w-t)\hbar\Omega\bigr)^{2}}{4\lambda_l k_B T} \right]
+\exp\!\left( -\frac{t\,\hbar\Omega}{k_B T} \right)
+\end{aligned}
+$$
 
 **Parameters**
 
-- $\lambda_l\,/\,\lambda_v$ — low-frequency (outer) and high-frequency (inner) reorganisation energies
+- $\lambda_l$, $\lambda_v$ — low-frequency (outer) and high-frequency (inner) reorganisation energies
 - $S = \lambda_v / \hbar\Omega$ — Huang–Rhys factor (electron–vibration coupling strength)
-- $L_t^{\,w-t}(S)$ — associated Laguerre polynomials from the vibrational overlaps
-- $w,\,t$ — final and initial vibrational quantum numbers
-- The two exponentials describe, respectively, the energy distribution of accessible transitions and the thermal population of the initial vibrational states
+- $\hbar\Omega$ — energy of the effective high-frequency mode
+- $L_t^{\,w-t}(S)$ — associated Laguerre polynomials, arising from the vibrational overlaps
+- $w$, $t$ — vibrational quantum numbers of the final and initial state
+- The first exponential is the Marcus-type broadening of each vibronic transition; the second is the thermal population of the initial vibrational level $t$
 
 The general expressions provided above can be tailored to specific physical processes by modifying, for example, the interaction Hamiltonian or the thermal population of the energetic states. These adaptations allow for the precise determination of absorption, radiative emission, and non-radiative decay rates.
 
