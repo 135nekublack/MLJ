@@ -198,32 +198,68 @@ def test_system_property_shapes(n_temps, n_energies):
     assert system.absorbance.shape == (n_energies, n_temps)
 
 
-def test_strict_shape_validation():
+def test_k_transfer_shape_validation():
     """
-    Verifies that StateSystem raises ValueError when k_transfer
-    does not exactly match the temperature array shape.
+    A scalar k_transfer is used for all temperatures, an array must have one value per
+    temperature, anything else raises a ValueError.
     """
     s_le = State(energy=2.0)
     s_ct = State(energy=1.5)
-
-    # 3 temperatures defined
+    ground = [Transition(s_le), Transition(s_ct)]
     temps = np.array([100, 200, 300])
 
-    # Case A: k_transfer is a scalar (will have shape (1,) via atleast_1d)
-    # This should FAIL because (1,) != (3,)
-    t_scalar = Transition(s_le, s_ct, k_transfer=1e6)
-    with pytest.raises(ValueError, match="Inconsistent shapes"):
-        sys_scalar = StateSystem(transitions=[t_scalar], temperatures=temps)
-        _ = sys_scalar.transfers
+    # Case A: scalar -> broadcast to all temperatures
+    sys_scalar = StateSystem([*ground, Transition(s_le, s_ct, k_transfer=1e6)], temperatures=temps)
+    assert np.allclose(sys_scalar.transfers[(s_le.index, s_ct.index)], 1e6)
 
-    # Case B: k_transfer is correct shape (3,)
-    # This should PASS
+    # Case B: correct shape (3,)
     t_correct = Transition(s_le, s_ct, k_transfer=np.ones(3) * 1e6)
-    sys_correct = StateSystem(transitions=[t_correct], temperatures=temps)
+    sys_correct = StateSystem(transitions=[*ground, t_correct], temperatures=temps)
     assert sys_correct.transfers[(s_ct.index, s_le.index)].shape == (3,)
 
-    # Case C: k_transfer is None
-    # This should PASS because it's forced to zeros_like(temps)
+    # Case C: k_transfer is None -> zeros
     t_none = Transition(s_le, s_ct, k_transfer=None)
-    sys_none = StateSystem(transitions=[t_none], temperatures=temps)
-    assert sys_none.transfers[(s_ct.index, s_le.index)].shape == (3,)
+    sys_none = StateSystem(transitions=[*ground, t_none], temperatures=temps)
+    assert np.allclose(sys_none.transfers[(s_ct.index, s_le.index)], 0)
+
+    # Case D: wrong length
+    t_wrong = Transition(s_le, s_ct, k_transfer=np.ones(2))
+    with pytest.raises(ValueError, match="Inconsistent shapes"):
+        _ = StateSystem(transitions=[*ground, t_wrong], temperatures=temps).transfers
+
+
+def test_missing_ground_transition_raises():
+    s_le = State(name="LE", energy=2.0)
+    s_t1 = State(name="T1", energy=1.5)
+    with pytest.raises(ValueError, match="no transition to the ground state"):
+        StateSystem([Transition(s_le), Transition(s_le, s_t1, k_transfer=1e6)])
+
+
+def test_user_and_default_ground_state_can_be_mixed():
+    gs = State(name="S0", energy=0.0)
+    s_le = State(energy=1.6)
+    s_ct = State(energy=1.4)
+    system = StateSystem([Transition(s_le), Transition(s_ct, gs)])
+    assert [s.index for s in system.sorted_states] == [1, 2]
+    assert system.emission_photoluminescence.shape[1] == len(system.temperatures)
+
+
+def test_lambda_outer_zero_raises():
+    with pytest.raises(ValueError, match="lambda_outer must be > 0"):
+        Transition(State(energy=1.6), lambda_outer=0)
+
+
+def test_changing_parameters_updates_results():
+    """Changing attributes of existing objects must give the same result as new objects."""
+    state = State(energy=1.6, disorder_sigma=0.03)
+    transition = Transition(state, lambda_outer=0.05)
+    system = StateSystem(transition)
+    _ = system.emission_photoluminescence  # fill the caches
+
+    state.energy = 1.3
+    state.disorder_sigma = 0.05
+    transition.lambda_outer = 0.1
+
+    fresh = StateSystem(Transition(State(energy=1.3, disorder_sigma=0.05), lambda_outer=0.1))
+    assert np.allclose(system.emission_photoluminescence, fresh.emission_photoluminescence)
+    assert np.allclose(system.absorbance, fresh.absorbance)
