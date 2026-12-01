@@ -1,7 +1,10 @@
 import MLJ as mlj
 from MLJ.physics.state import gaussian_distribution
 import numpy as np
-import matplotlib.pyplot as plt
+
+
+mlj.config.temperatures_K = np.array([200, 300])
+mlj.config.photon_energies = np.linspace(0.8, 2.5, 200)
 
 # define your all your states like this:
 ground_state = mlj.State()
@@ -25,19 +28,30 @@ transition = mlj.Transition(
     static_dipole_moment=3 * 3.33e-30 / 1.6e-19,  # static dipole moment
 )
 
-
-photon_energies = np.linspace(0.8, 2.5, 200)  # spectral region of interest
-
-# calculate your rates
+# OPTION 1: calculate rates directly
 rates = mlj.Rates(
     transition=transition,
-    photon_energies=photon_energies,
-    temperatures=np.array([200, 300]),
+    photon_energies=mlj.config.photon_energies,
+    temperatures=mlj.config.temperatures_K,
 )
 
+print("--------------Rates (directly calculated)-------------------")
+print("Temperatures:  200 K,  300 K")
 print(f"Non-radiative rate = {rates.rate_non_radiative_total}")
 print(f"Radiative rate = {rates.rate_radiative_total}")
 print(f"Total Recombination = {rates.rate_recombination_total}")
 
-plt.plot(photon_energies, rates.rate_radiative_spectral)
-plt.show()
+
+# OPTION 2: extract rates from system calculation
+system = mlj.StateSystem(transition)
+
+# Extract the rates:
+k_rad = system.rates[0].rate_radiative_total
+k_nr = system.rates[0].rate_non_radiative_total
+k_tot = system.rates[0].rate_recombination_total
+
+print("---------------Rates (from system calculation)------------------")
+print("Temperatures:  200 K,  300 K")
+print(f"Non-radiative rate = {k_nr}")
+print(f"Radiative rate = {k_rad}")
+print(f"Total Recombination = {k_tot}")
