@@ -2,12 +2,7 @@ import numpy as np
 from typing import Sequence, Optional
 
 from MLJ.physics.config import config
-from MLJ.physics.constants import (
-    REDUCED_PLANCK_CONSTANT_JS,
-    SPEED_OF_LIGHT,
-    BOLTZMANN_CONSTANT_J,
-    UNIT_CHARGE,
-)
+from MLJ.physics.constants import REDUCED_PLANCK_CONSTANT_EVS, SPEED_OF_LIGHT, BOLTZMANN_CONSTANT_EV
 
 
 def emission(
@@ -73,7 +68,7 @@ def absorption(
             Units: [eV]. Shape: (n_E,)
         spectral_absorption_rates: Transition rates
             for each state and temperature.
-            Units: [1/s]. Shape: (n_states, n_E, n_T)
+            Units: [1/eV*s]. Shape: (n_states, n_E, n_T)
         temperatures: 1D array of temperatures.
             Units: [K]. Shape: (n_T,)
         transitions: Sequence of transition objects.
@@ -95,20 +90,18 @@ def absorption(
     if spectral_absorption_rates.ndim != 3:
         raise ValueError(f"Expected 3D rates, got {spectral_absorption_rates.ndim}D")
 
-    photon_energies_j = photon_energies * UNIT_CHARGE  # [J]
     n_states, n_E, n_T = spectral_absorption_rates.shape
 
     # Define external parameters that are independent of the transitions
     n = refractive_index if refractive_index is not None else config.refractive_index
-    device_thickness = device_thickness if device_thickness is not None else config.device_thickness
     volume_of_molecular_site = config.volume_of_molecular_site
 
     # These factors are needed to convert k_abs into the final form for alpha
     prefactor = (
-        REDUCED_PLANCK_CONSTANT_JS**3 * SPEED_OF_LIGHT**2 * np.pi**2
+        REDUCED_PLANCK_CONSTANT_EVS**3 * SPEED_OF_LIGHT**2 * np.pi**2
     ) / 2  # TODO! what is correct 1/2 or 1/4?
     # Energy scaling: Shape (1, n_E, 1)
-    energy_scaling = (1.0 / photon_energies_j**2).reshape(1, -1, 1)
+    energy_scaling = (1.0 / photon_energies**2).reshape(1, -1, 1)
 
     # State Weights: Shape (n_states, 1, 1) for broadcasting
     if weights is None:
@@ -127,7 +120,7 @@ def absorption(
     alpha_low = np.sum(alpha_states * weights, axis=0)
 
     # Calculate High-Energy Square-Root Law
-    photon_energies_j = photon_energies_j.reshape(-1, 1)  # (n_E, 1)
+    photon_energies = photon_energies.reshape(-1, 1)  # (n_E, 1)
     temperatures = temperatures.reshape(1, -1)  # (1, n_T)
 
     # Determine threshold when Square root law holds
@@ -141,21 +134,42 @@ def absorption(
         + highest_energy_transition.lambda_outer
     )
 
-    optical_bandgap_j = optical_bandgap * UNIT_CHARGE
-    threshold = optical_bandgap_j + (2.0 * BOLTZMANN_CONSTANT_J * temperatures)
-    high_energy_mask = photon_energies_j >= threshold  # (n_E, n_T)
+    threshold = optical_bandgap + (2.0 * BOLTZMANN_CONSTANT_EV * temperatures)
+    high_energy_mask = photon_energies >= threshold  # (n_E, n_T)
 
-    alpha_0 = 2.0 / device_thickness
+    # If no experimental thickness is present scale alpha at the transition point to
+    # the square root law of a direct semiconductor
+    if device_thickness is None:
+        alpha = alpha_low.copy()
+        cols = np.arange(n_T)
+        i_th = np.argmax(high_energy_mask, axis=0)  # first index above threshold per T
+        has_edge = high_energy_mask.any(axis=0)  # skip T where threshold is off-grid
 
-    alpha = alpha_low.copy()
-    E_grid, T_grid = np.broadcast_arrays(photon_energies_j, temperatures)
+        alpha_th = alpha_low[i_th, cols]  # MLJ value at the threshold
+        E_th = np.ravel(photon_energies)[i_th]  # shape (n_T,)
+        scale = np.zeros(n_T)
+        scale[has_edge] = alpha_th[has_edge] / np.sqrt(E_th[has_edge] - optical_bandgap)
 
-    # Square root behaviour of direct semicondcutor: alpha_0 * sqrt((hbar_omega - Eg) / (kB * T))
-    alpha[high_energy_mask] = alpha_0 * np.sqrt(
-        (E_grid[high_energy_mask] - optical_bandgap_j)
-        / (BOLTZMANN_CONSTANT_J * T_grid[high_energy_mask])
-    )
-    return alpha
+        sqrt_part = scale * np.sqrt(np.clip(photon_energies - optical_bandgap, 0, None))
+        high_energy_mask &= has_edge[None, :]
+        alpha[high_energy_mask] = sqrt_part[high_energy_mask]
+        return alpha
+
+    else:
+        device_thickness = (
+            device_thickness if device_thickness is not None else config.device_thickness
+        )
+        alpha_0 = 2.0 / device_thickness
+
+        alpha = alpha_low.copy()
+        E_grid, T_grid = np.broadcast_arrays(photon_energies, temperatures)
+
+        # Square root behaviour of direct semicondcutor: alpha_0 * sqrt((hbar_omega - Eg) / (kB * T))
+        alpha[high_energy_mask] = alpha_0 * np.sqrt(
+            (E_grid[high_energy_mask] - optical_bandgap)
+            / (BOLTZMANN_CONSTANT_EV * T_grid[high_energy_mask])
+        )
+        return alpha
 
 
 def absorptance(
