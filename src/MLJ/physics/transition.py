@@ -97,18 +97,17 @@ class Transition(ReactiveModule):
 
         self.determine_high_low_energy_state(state_low_energy, state_high_energy)
 
-        if self.state_low_energy.energy == 0 and self.state_low_energy != Transition.GROUND_STATE:
-            Transition.GROUND_STATE = self.state_low_energy
+        if lambda_outer <= 0:
+            raise ValueError(
+                f"lambda_outer must be > 0, got {lambda_outer}. It sets the width of the "
+                "vibronic peaks; use a small value (e.g. 0.005 eV) instead of 0."
+            )
 
         self.oscillator_strength: float = oscillator_strength
         self.static_dipole_moment: float = static_dipole_moment
 
         self.lambda_inner: float = lambda_inner
         self.lambda_outer: float = lambda_outer
-
-        self.optical_bandgap: float = (
-            state_high_energy.energy - state_low_energy.energy + self.lambda_outer
-        )
 
         self.electronic_coupling_rad_func = cpl.transition_dipole_moment
         self.electronic_coupling_nrad_func = cpl.mulliken_hush_coupling
@@ -137,6 +136,11 @@ class Transition(ReactiveModule):
         """Lazy-calculated non-radiative coupling."""
         # By default, cpl.coupling_strength_nrad will call transition.coupling_rad internally
         return self.electronic_coupling_nrad_func(self)
+
+    @cached_property
+    def optical_bandgap(self) -> float:
+        """Energy difference between the two states plus lambda_outer, in eV."""
+        return self.mean_gibbs_energy + self.lambda_outer
 
     @cached_property
     def mean_gibbs_energy(self) -> float:
@@ -196,16 +200,15 @@ class Transition(ReactiveModule):
             unique_states.add(t.state_high_energy)
             unique_states.add(t.state_low_energy)
 
-        # Add the default GROUND_STATE if no 0-energy state exists
-        if not any(s.energy == 0 for s in unique_states):
-            unique_states.add(cls.GROUND_STATE)
+        # All zero-energy states are treated as the ground state (index 0), so it does not
+        # matter whether the default ground state or a user-defined one is used.
+        ground_states = [s for s in unique_states if s.energy == 0] or [cls.GROUND_STATE]
+        excited_states = sorted((s for s in unique_states if s.energy != 0), key=lambda s: s.energy)
 
-        # 2. Sort states by their energy attribute
-        # Lower energy gets lower index
-        sorted_states = sorted(list(unique_states), key=lambda s: s.energy)
-
-        # 3. Assign the index to the state objects
-        for idx, state in enumerate(sorted_states):
+        # 2. Assign the index: ground state 0, excited states 1, 2, ... by energy
+        for state in ground_states:
+            state.index = 0
+        for idx, state in enumerate(excited_states, start=1):
             state.index = idx
 
-        return sorted_states
+        return [ground_states[0], *excited_states]

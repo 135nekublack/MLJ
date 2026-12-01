@@ -10,6 +10,7 @@
 
 from MLJ.physics.basics import gaussian, gaussian_norm
 from typing import Callable
+from functools import cached_property
 import numpy as np
 from MLJ.helpers.caching import ReactiveModule
 
@@ -78,7 +79,6 @@ class State(ReactiveModule):
         if disorder_number_of_states == 1 or disorder_sigma == 0:
             self.disorder_number_of_states = 1
             self.disorder_sigma = 0
-            disorder_integration_cut_off = 0
             self.disorder_distribution = single_value
         else:
             self.disorder_sigma = disorder_sigma
@@ -87,28 +87,35 @@ class State(ReactiveModule):
                 gaussian_distribution if disorder_distribution is None else disorder_distribution
             )
 
-        if disorder_scaling_cut_off:
-            cut_off = disorder_integration_cut_off * self.disorder_sigma
-            self.cut_off = min(disorder_max_cut_off, cut_off)
-        else:
-            self.cut_off = disorder_integration_cut_off
-
-        self.energy_grid: np.ndarray = self.set_disorder_grid()
-        self.disorder_weights = self.set_disorder_weights()
+        self.disorder_integration_cut_off = disorder_integration_cut_off
+        self.disorder_max_cut_off = disorder_max_cut_off
+        self.disorder_scaling_cut_off = disorder_scaling_cut_off
 
         self.start_caching()
 
-    def set_disorder_grid(self) -> np.ndarray:
+    # Derived quantities are cached properties, so they are recalculated automatically
+    # when e.g. `state.energy` or `state.disorder_sigma` is changed after creation.
+    @cached_property
+    def cut_off(self) -> float:
+        """Half-width (eV) of the energy grid used to integrate over the disorder."""
+        if self.disorder_sigma == 0:
+            return 0.0
+        if self.disorder_scaling_cut_off:
+            cut_off = self.disorder_integration_cut_off * self.disorder_sigma
+            return min(self.disorder_max_cut_off, cut_off)
+        return self.disorder_integration_cut_off
+
+    @cached_property
+    def energy_grid(self) -> np.ndarray:
         return np.linspace(
             self.energy - self.cut_off,
             self.energy + self.cut_off,
             self.disorder_number_of_states,
         )
 
-    def set_disorder_weights(self) -> np.ndarray:
-        energy_grid = self.energy_grid
-        weights = self.disorder_distribution(state=self, x=energy_grid)
-        return weights
+    @cached_property
+    def disorder_weights(self) -> np.ndarray:
+        return self.disorder_distribution(state=self, x=self.energy_grid)
 
     def __repr__(self) -> str:
         return f"State(Name='{self.name}', Energy={self.energy:.4f} eV)"

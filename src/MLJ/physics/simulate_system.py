@@ -26,6 +26,11 @@ class StateSystem(ReactiveModule):
         self.temperatures = temperatures if temperatures is not None else config.temperatures_K
         self.injection_current = injection_current
         self.n_transitions = len(self.transitions)
+        # Recalculate when a transition (or one of its states) is changed after creation.
+        # Keep a reference to the bound method: the transitions only store weak references.
+        self._transition_callback = self._on_attribute_change
+        for trans in self.transitions:
+            trans.add_callback(self._transition_callback)
         self._system_data
         self.start_caching()
 
@@ -46,20 +51,30 @@ class StateSystem(ReactiveModule):
                 rates_idx = Rates(trans, self.photon_energies, self.temperatures)
                 rates[high_idx - 1] = rates_idx
             else:
-                if trans.k_transfer is None:
-                    k_down = np.zeros_like(self.temperatures)
-                else:
-                    k_down = np.atleast_1d(trans.k_transfer)
-
-                if k_down.shape != self.temperatures.shape:
+                k_down = 0.0 if trans.k_transfer is None else trans.k_transfer
+                try:
+                    # a single value is used for all temperatures
+                    k_down = np.broadcast_to(
+                        np.asarray(k_down, dtype=float), self.temperatures.shape
+                    )
+                except ValueError:
+                    k_down = np.atleast_1d(k_down)
                     raise ValueError(
                         f"Inconsistent shapes: in transition({trans.state_high_energy.name}"
                         f"->{trans.state_low_energy.name}), k_transfer has shape {k_down.shape}"
                         f", but temperatures have shape {self.temperatures.shape}."
-                    )
+                    ) from None
                 k_up = k_down * boltzmann(trans.mean_gibbs_energy, self.temperatures)
                 transfer_dict[(high_idx, low_idx)] = k_down  # downhill: high -> low
                 transfer_dict[(low_idx, high_idx)] = k_up  # uphill: low -> high
+
+        missing = [s.name for s, r in zip(self.sorted_states, rates) if r is None]
+        if missing:
+            raise ValueError(
+                f"State(s) {missing} have no transition to the ground state. Every excited "
+                "state needs one, e.g. mlj.Transition(state, oscillator_strength=1e-6) "
+                "for an (almost) dark state."
+            )
 
         return rates, transfer_dict
 

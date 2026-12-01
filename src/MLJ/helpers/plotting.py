@@ -3,6 +3,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib
 import numpy as np
+import warnings
 
 _AUTO_COLOUR_GID = "mlj_auto_colour"
 
@@ -59,6 +60,12 @@ def _base_plotter(
         ax.legend()
 
     else:
+        if label is not None:
+            warnings.warn(
+                "label= is ignored when several temperatures are plotted (the legend shows "
+                "the temperatures). Use a single temperature to label curves in a loop.",
+                stacklevel=3,
+            )
         # Data Wrangling
         df = pd.DataFrame(
             values,
@@ -81,7 +88,11 @@ def _base_plotter(
 
     # Formatting
     ax.set_xlabel("Photon Energy (eV)", fontweight="bold")
-    ax.set_ylabel(f"{ylabel} (arb. u.)", fontweight="bold")
+    # If different quantities share an axis (e.g. PL and absorbance), use a generic label
+    ylabel = f"{ylabel} (arb. u.)"
+    if ax.get_ylabel() and ax.get_ylabel() != ylabel:
+        ylabel = "normalised intensity (arb. u.)" if normalise else "intensity (arb. u.)"
+    ax.set_ylabel(ylabel, fontweight="bold")
     ax.grid(True, linestyle="--", alpha=0.6)
     return ax
 
