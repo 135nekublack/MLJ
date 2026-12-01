@@ -54,6 +54,7 @@ def absorption(
     weights: Optional[Sequence[float]] = None,
     refractive_index: Optional[float] = None,
     device_thickness: Optional[float] = None,
+    apply_sqrt_law: Optional[bool] = False,
 ) -> np.ndarray:
     """
     Calculate absorption coefficient alpha(hw) using a piecewise
@@ -119,6 +120,9 @@ def absorption(
     # Sum over states -> Result shape: (n_E, n_T)
     alpha_low = np.sum(alpha_states * weights, axis=0)
 
+    if apply_sqrt_law is False:
+        return alpha_low
+
     # Calculate High-Energy Square-Root Law
     photon_energies = photon_energies.reshape(-1, 1)  # (n_E, 1)
     temperatures = temperatures.reshape(1, -1)  # (1, n_T)
@@ -139,6 +143,7 @@ def absorption(
 
     # If no experimental thickness is present scale alpha at the transition point to
     # the square root law of a direct semiconductor
+
     if device_thickness is None:
         alpha = alpha_low.copy()
         cols = np.arange(n_T)
