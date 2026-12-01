@@ -74,6 +74,7 @@ def _base_plotter(
             hue="Temperature (K)",
             palette=cmap or "coolwarm",
             linewidth=2,
+            legend="full",
             ax=ax,
             **kwargs,
         )
